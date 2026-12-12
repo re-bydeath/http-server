@@ -22,7 +22,7 @@ struct Server{
     struct sockaddr_in server_address;
 
     void (*starter)(Server *current);
-
+  
 };
 
 Server Initialise(int type,int tcp,int protocol,int port,int connection_limit,u_long ip, void(*starter)(Server *current));
