@@ -1,49 +1,86 @@
-#include<stdio.h>
-#include<stdlib.h>
-#include<sys/types.h>
-#include<sys/socket.h>
-#include<netinet/in.h>
-#include<unistd.h>
+#include "server.h"
+Server Initialise(int type,int tcp,int protocol,int port,int connection_limit,u_long ip, void(*starter)(Server *current)){
+    Server current;
+    current.type = type;
+    current.tcp = tcp;
+    current.protocol = protocol;
+    current.port = port;
+    current.connection_limit = connection_limit;
+    current.ip = ip;
 
-int main(){
+    current.server_address.sin_family = type;
+    current.server_address.sin_port = htons(port);
+    current.server_address.sin_addr.s_addr = htonl(ip);
 
-    int server_socket;
-
-    server_socket = socket(AF_INET,SOCK_STREAM,0);
-    if(server_socket < 0){
-        printf("Socket creation failed(%d)\n",server_socket);
+    current.server_socket = socket(type,tcp,protocol);
+    
+    if(current.server_socket < 0){
+        printf("Server creation failed (%d)\n",current.server_socket);
         exit(EXIT_FAILURE);
     }
 
-    struct sockaddr_in server_address;
-    server_address.sin_family = AF_INET;
-    server_address.sin_port = 8080;
-    server_address.sin_addr.s_addr = INADDR_ANY;
-    
-    struct sockaddr *server_pointer = (struct sockaddr*) &server_address;
+    int opt = 1;
+    int reuse = setsockopt(current.server_socket,SOL_SOCKET,SO_REUSEADDR,&opt,sizeof(opt));
+    if(reuse < 0){
+        printf("setsocket(SO_REUSEADDR) failed (%d)\n",reuse);
+        exit(EXIT_FAILURE);
+    }
 
-    int binding = bind(server_socket,server_pointer, sizeof(server_address));
+    struct sockaddr *server_pointer = (struct sockaddr*) &current.server_address;
+    int binding = bind(current.server_socket,server_pointer,sizeof(current.server_address));
     if(binding < 0){
         printf("Binding failed for some reason (%d)\n",binding);
         exit(EXIT_FAILURE);
     }
 
-    int listening = listen(server_socket,5);
+    int listening = listen(current.server_socket,current.connection_limit);
     if(listening < 0){
-        printf("The server is deaf (%d)\n",listening);
-        exit(EXIT_FAILURE);
+        printf("Server is dead (%d)\n",listening);
     }
 
-    int client_socket = accept(server_socket,NULL,NULL);
+    current.starter = starter;
+    return current;
+    
+}
+void starter(Server *current){
+
+    while(1){
+    printf("Waiting for clients\n");
+
+    struct sockaddr_in client_address;
+    socklen_t client_len = sizeof(client_address);
+
+    int client_socket = accept(current->server_socket,(struct sockaddr*)&client_address,&client_len);
     if(client_socket < 0){
         printf("Connection to client failed (%d)\n",client_socket);
-        exit(EXIT_FAILURE);
+        continue;
     }
 
-    char msg[256] = "What up nigga";
-    send(client_socket,msg,sizeof(msg),0);
+    char client_ip[INET_ADDRSTRLEN];
+    inet_ntop(AF_INET,&client_address.sin_addr, client_ip,sizeof(client_ip));
+    int client_port = ntohs(client_address.sin_port);
 
+    printf("connection from %s:%d\n",client_ip,client_port);
+
+    char buffer[4096];
+    ssize_t Dataread = read(client_socket,buffer,sizeof(buffer) - 1);
+    if(Dataread > 0){
+        buffer[Dataread] = '\0';
+        printf("request from client : \n%s\n",buffer);
+
+        char *response =
+        "HTTP/1.1 200 OK\r\n"
+        "Content-type : text/plain\r\n"
+        "Content-length : 14\r\n"
+        "Connection : close\r\n"
+        "\r\n"
+        "What up nigga\n";
+
+        write(client_socket,response,strlen(response));
+    }else{
+        printf("No data read");
+    }
     close(client_socket);
-    close(server_socket);
-    return 0;
+    }
+
 }

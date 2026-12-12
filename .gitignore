@@ -1,4 +1,3 @@
 requirements.md
 server
-client
-main.c
+client.c
