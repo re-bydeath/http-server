@@ -1,4 +1,5 @@
 #include "server.h"
+#include "parser.h"
 Server Initialise(int type,int tcp,int protocol,int port,int connection_limit,u_long ip, void(*starter)(Server *current)){
     Server current;
     current.type = type;
@@ -65,8 +66,20 @@ void starter(Server *current){
     char buffer[4096];
     ssize_t Dataread = read(client_socket,buffer,sizeof(buffer) - 1);
     if(Dataread > 0){
-        buffer[Dataread] = '\0';
-        printf("request from client : \n%s\n",buffer);
+        
+        httpreq req;
+        req.body = NULL;
+        int parsed = parse(buffer,Dataread,&req);
+        if(parsed == 1){
+            printf("method : %s\nurl : %s\nVersion : %s\n",req.method,req.url,req.version);
+            if(req.body != NULL){
+                printf("content-length : %zd\n", req.content);
+                printf("body : %s\n",req.body);
+            }
+        }else{
+            perror("Invalid request");
+            continue;
+        }
 
         char *response =
         "HTTP/1.1 200 OK\r\n"
