@@ -1,6 +1,6 @@
-Flags := -Wall -Wextra 
-server : main.c server.c server.h
-	gcc $(Flags) main.c server.c parser.c -o server
+Flags := -Wall -Wextra -Iheaders
+server : main.c server.c headers/server.h headers/response.h 
+	gcc $(Flags) main.c server.c response.c -o server
 
 clean :
 	rm -r server
