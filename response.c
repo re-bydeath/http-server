@@ -52,15 +52,15 @@ int URL_checker(httpreq *req,int *status_code, char **message){
 
 void okurimasu(int *status_code,char **message,char **content_type,httpreq *req,int *client_socket){
     char headers[512];
-    snprintf(headers,sizeof(headers),
-    "HTTP/1.1 %d %s\r\n"
-    "Content-Type: %s\r\n"
-    "Content-Length: %zd\r\n"
-    "Connection: close\r\n"
-    "\r\n",
-    *status_code,*message,*content_type,req->body_length);
+    int header_length = snprintf(headers,sizeof(headers),
+                        "HTTP/1.1 %d %s\r\n"
+                        "Content-Type: %s\r\n"
+                        "Content-Length: %zd\r\n"
+                        "Connection: close\r\n"
+                        "\r\n",
+                        *status_code,*message,*content_type,req->body_length);
     
-    send(*client_socket,headers,sizeof(headers),0);
+    send(*client_socket,headers,header_length,0);
     send(*client_socket,req->body,req->body_length,0);
 
     
