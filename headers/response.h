@@ -1,9 +1,8 @@
 #ifndef RESPONSE_H
 #define RESPONSE_H
 
-typedef enum{
-    URL_FOUND,URL_NOT_FOUND,URL_FORBIDDEN,URL_TOO_LONG
-}URLs;
+
 
 void response(httpreq *req,int *client_socket);
+void okurimasu(int *status_code,char **message,char **content_type,httpreq *req,int *client_socket);
 #endif

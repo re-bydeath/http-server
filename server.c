@@ -2,6 +2,7 @@
 #include<stdlib.h>
 #include<sys/socket.h>
 #include<arpa/inet.h>
+#include<sys/stat.h>
 #include<string.h>
 #include "server.h"
 #include "response.h"
@@ -58,7 +59,22 @@ Server Initialise(int type,int tcp,int protocol,int port,int connection_limit,u_
 int parse(char *buffer,size_t length, httpreq *req){
     
     buffer[length] = '\0';
+    char *first_line = strstr(buffer,"\r\n");
+    if(first_line == NULL){
+        return -2;
+    }
 
+    char *first_space = memchr(buffer,' ',(size_t)(buffer - first_line));
+    if(first_space == NULL){return -1;}
+
+    char *url_start = first_space + 1;
+    char *second_space = memchr(url_start,' ',(size_t)(first_line - url_start));
+    if(second_space == NULL){return -1;}
+
+    size_t url_len = (size_t)(second_space - url_start);
+    if(url_len >= sizeof(req->url)){
+        return -2;
+    }
     int getmethod = sscanf(buffer,"%15s%s%15s",req->method,req->url,req->version);
 
     if(getmethod != 3){
@@ -80,8 +96,8 @@ int parse(char *buffer,size_t length, httpreq *req){
                 char *meta_line_end = strstr(meta_headers,"\r\n");
 
                 if(strncasecmp(meta_headers,"content-length",14) == 0){
-                    req ->content = strtoll(meta_headers + 15,NULL,10);
-                    req->body[req->content] = '\0';
+                    req ->body_length = strtoll(meta_headers + 15,NULL,10);
+                    req->body[req->body_length] = '\0';
                 }
                 meta_headers = meta_line_end + 2;
             }
@@ -115,7 +131,7 @@ void starter(Server *current){
     printf("connection from %s:%d\n",client_ip,client_port);
     
     // reading client request
-    char buffer[4096];
+    char buffer[8192];
     ssize_t Dataread = recv(client_socket,buffer, sizeof(buffer) - 1,0);
     
     if(Dataread > 0){
@@ -124,19 +140,27 @@ void starter(Server *current){
         req.body = NULL;
         int parsed = parse(buffer,Dataread,&req);
         if(parsed == 1){
-            printf("method : %s\nurl : %s\nVersion : %s\n",req.method,req.url,req.version);
-            // if(req.body != NULL){
-                // printf("content-length : %zd\n", req.content);
-                // printf("body : %s\n",req.body);
-            // }
-
             response(&req,&client_socket);
             
-        }else{
-            perror("Invalid request");
-            continue;
+        }else if(parsed == -2){
+            // its a very edge case idk why am i doing this but yes too long urls can be sent so need to handle that
+            snprintf(req.url,sizeof(req.url),"/home/nakitsura/http-server/public/414.html");
+            struct stat too_long_details;
+            int long_stat_check = stat(req.url,&too_long_details);
+            FILE *too_long = fopen(req.url,"rb");
+            req.body_length = too_long_details.st_size;
+            req.body = malloc(req.body_length + 1);
+            req.body[req.body_length] = '\0';
+            if(too_long != NULL){
+                fread(req.body,sizeof(char),req.body_length,too_long);
+            }
+            int status = 414;
+            char *msg = "URI Too Long";
+            char *content = "text/html";
+            okurimasu(&status,&msg,&content,&req,&client_socket);
+
         }
-        // write(client_socket,response,strlen(response));
+        
     }else{
         printf("No data read");
     }

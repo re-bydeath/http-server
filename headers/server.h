@@ -29,7 +29,7 @@ struct httpreq{
     char method[16];
     char url[PATH_MAX];
     char version[16];
-    ssize_t content;
+    // ssize_t content;
     ssize_t body_length;
     char *body;
 };
